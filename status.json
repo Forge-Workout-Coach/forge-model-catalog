@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-11-23T18:30:04.778752+00:00",
+  "checkedAt": "2026-11-30T19:31:41.478593+00:00",
   "validation": "official_documentation_only",
   "liveAPITested": false,
   "health": "degraded",
@@ -17,14 +17,10 @@
       "source": "https://platform.claude.com/docs/en/models/overview.md"
     },
     "grok": {
-      "recommended": "grok-4.7",
-      "sources": [
-        "https://docs.x.ai/developers/models.md",
-        "https://docs.x.ai/developers/models/grok-4.7.md"
-      ],
-      "evidenceSHA256": "7d4d0a2dd35ff4c03c3937e32b0eda1c8faae453bb94ba956c95859a8d87a639",
-      "firstSeen": "2026-09-28T14:12:34.765742+00:00",
-      "state": "held_due_to_source_failure"
+      "state": "held",
+      "reason": "untrusted_redirect",
+      "retained": "grok-4.6",
+      "source": "https://docs.x.ai/developers/models.md"
     }
   },
   "lastSuccessfulCheckAt": "2026-09-21T13:02:06.912556+00:00"
