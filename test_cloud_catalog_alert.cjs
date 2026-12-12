@@ -14,3 +14,14 @@ test('successful recovery closes with evidence', () => assert.equal(plan({ healt
 test('healthy run creates no notification spam', () => assert.equal(plan({ health: 'ok' }, false, null, 'run').action, 'none'));
 test('workflow failure cannot be hidden by stale healthy status', () => assert.equal(plan({ health: 'ok' }, true, null, 'run').action, 'create'));
 test('test alert is explicitly labeled', () => assert.match(plan(bad, true, null, 'run', true).body, /Alert-path test/));
+test('same blocker with a new run URL stays quiet', () => {
+  const first = plan(bad, false, null, 'run1');
+  assert.equal(plan(bad, false, first, 'run2').action, 'none');
+  const next = { providers: { grok: {reason: 'timeout'} } };
+  assert.equal(plan(next, false, first, 'run2').action, 'update');
+});
+test('publication failure does not claim a stale scan is current', () => {
+  const change = plan({health: 'ok', providers:{grok:{state:'promoted'}}}, true, null, 'run');
+  assert.doesNotMatch(change.body, /promoted/);
+  assert.match(change.body, /workflow/);
+});

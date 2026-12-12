@@ -6,14 +6,16 @@ function plan(report, failed, existing, runURL, synthetic = false) {
   if (!failed && report.health === 'ok') {
     return existing ? { action: 'close', body: 'Recovered. The keyless documentation check succeeded. No paid API tests were run.\n\n' + runURL } : { action: 'none' };
   }
-  const details = Object.entries(report.providers || {}).map(([provider, row]) =>
+  const details = failed && report.health !== 'degraded' ? 'The workflow did not confirm publication. Inspect the failing step.' : Object.entries(report.providers || {}).map(([provider, row]) =>
     '- ' + provider + ': ' + (row.reason || row.state || 'check unavailable') +
     (row.retained ? '. Retaining ' + row.retained : '')).join('\n');
-  return { action: existing ? 'update' : 'create', title: TITLE,
-    body: (synthetic ? '**Alert-path test. No catalog change was attempted.**\n\n' : '') +
-      'The automatic model update could not be verified. The previous catalog remains published; this does not by itself mean the coach is broken.\n\n' +
+  const body = (synthetic ? '**Alert-path test. No catalog change was attempted.**\n\n' : '') +
+      'The automatic model check needs attention. A held recommendation leaves the current catalog in place.\n\n' +
       details + '\n\nNext action: inspect the source/format or documented request-profile change in the run below. Update the parser or app adapter if needed, then rerun. Do not add paid API keys.\n\n' +
-      'Last successful check: ' + (report.lastSuccessfulCheckAt || 'not yet recorded') + '\n\nRun: ' + runURL };
+      'Last successful check: ' + (report.lastSuccessfulCheckAt || 'not yet recorded') + '\n\nRun: ' + runURL;
+  const withoutURL = text => text.split('\n\nRun: ')[0];
+  if (existing?.body && withoutURL(existing.body) === withoutURL(body)) return { action: 'none' };
+  return { action: existing ? 'update' : 'create', title: TITLE, body };
 }
 
 async function run({ github, context, core }) {

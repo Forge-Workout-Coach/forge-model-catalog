@@ -1,8 +1,8 @@
-# Public metadata-only repository. No provider keys or inference calls.
-name: Weekly keyless model catalog
+name: Keyless model catalog
 on:
   schedule:
-    - cron: '23 6 * * 1'
+    - cron: '7,22,37,52 * * * *'
+  pull_request:
   workflow_dispatch:
     inputs:
       test_alert:
@@ -10,63 +10,50 @@ on:
         type: boolean
         default: false
 permissions:
-  contents: write
-  issues: write
+  contents: read
 concurrency:
-  group: model-catalog
+  group: model-catalog-${{ github.event.pull_request.number || 'main' }}
   cancel-in-progress: false
 jobs:
-  refresh:
+  verify:
+    if: github.event.repository.private == false
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
-      - name: Offline contract tests
+          persist-credentials: false
+      - name: Offline contracts
         run: |
-          python -m unittest -v test_cloud_model_catalog
+          cargo test --locked
+          python3 -m unittest -v test_cloud_model_catalog
           node --test test_cloud_catalog_alert.cjs
-      - name: Read official public documentation
+  refresh:
+    if: always() && github.event.repository.private == false && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspect public documentation and evaluate reviewed evidence
         id: docs
-        continue-on-error: true
-        env:
-          TEST_ALERT: ${{ inputs.test_alert || 'false' }}
+        if: needs.verify.result == 'success' && !inputs.test_alert
         run: |
-          if [ "$TEST_ALERT" = "true" ]; then exit 42; fi
-          python cloud_model_catalog.py --catalog cloud_model_policy.json --refresh --output candidate.json --status status.json
-      - name: Publish catalog or retained-state health receipt
+          cargo run --locked -- --publish --live cloud_model_policy.json comparisons.json status.json > "$RUNNER_TEMP/scan.json"
+          jq -r '.report.providers|to_entries[]|[.key,.value.state,.value.reason // "-"]|@tsv' "$RUNNER_TEMP/scan.json"
+          echo "health=$(jq -er '.report.health' "$RUNNER_TEMP/scan.json")" >> "$GITHUB_OUTPUT"
+      - name: Publish changed evidence or daily heartbeat
         id: publish
-        if: always()
-        env:
-          CHECK_OUTCOME: ${{ steps.docs.outcome }}
-          TEST_ALERT: ${{ inputs.test_alert || 'false' }}
+        if: steps.docs.outcome == 'success'
         run: |
-          node <<'NODE'
-          const fs = require('node:fs');
-          let status = {};
-          try { status = JSON.parse(fs.readFileSync('status.json', 'utf8')); } catch {}
-          if (process.env.CHECK_OUTCOME !== 'success' && (status.health !== 'degraded' || process.env.TEST_ALERT === 'true')) {
-            const catalog = JSON.parse(fs.readFileSync('cloud_model_policy.json', 'utf8'));
-            status = {
-              checkedAt: new Date().toISOString(), health: 'degraded',
-              lastSuccessfulCheckAt: status.lastSuccessfulCheckAt || null,
-              validation: 'official_documentation_only', liveAPITested: false,
-              providers: Object.fromEntries(['openAI', 'claude', 'grok'].map(p => [p, {
-                state: 'held', retained: catalog[p].primary,
-                reason: process.env.TEST_ALERT === 'true' ? 'synthetic_alert_test' : 'workflow_failed_before_fresh_status'
-              }]))
-            };
-          }
-          fs.writeFileSync('status.json', JSON.stringify(status, null, 2) + '\n');
-          NODE
-          if [ "$CHECK_OUTCOME" = "success" ]; then cp candidate.json cloud_model_policy.json; fi
           git config user.name 'Forge Model Catalog'
           git config user.email 'forge-model-catalog@users.noreply.github.com'
           git add -- cloud_model_policy.json status.json
           if git diff --cached --quiet; then exit 0; fi
-          git commit -m 'Record weekly keyless catalog check'
+          git commit -m 'Record keyless catalog check'
           git push origin HEAD:main
       - name: Notify owner or close recovered alert
         if: always()
@@ -78,5 +65,5 @@ jobs:
           script: |
             await require('./cloud_catalog_alert.cjs').run({ github, context, core });
       - name: Keep failed checks visibly failed
-        if: always() && (steps.docs.outcome != 'success' || steps.publish.outcome != 'success')
+        if: always() && (steps.docs.outputs.health != 'ok' || steps.publish.outcome != 'success')
         run: exit 1

@@ -1,54 +1,49 @@
 # Forge model catalog
 
-Weekly, keyless model metadata updates. No Forge app source, athlete data,
-conversations, provider credentials, or inference calls. No API keys to fund.
-The public repository uses standard GitHub-hosted Linux runners.
+This public repository contains model metadata only. The Rust scout reads public
+documentation from OpenAI, Anthropic, xAI and Google. It uses no API keys, runs
+no inference and receives no athlete data. The workflow runs on standard Linux
+runners in public repositories only. GitHub schedules can be delayed.
 
-## Automatic operation
+## Discovery and release
 
-Every Monday at 06:23 UTC, the workflow reads official OpenAI, Anthropic, and xAI
-public model documentation. It follows each provider's explicit default
-recommendation and checks documented model IDs, image inputs, and request-profile
-compatibility signals. It does not guess the newest model by its name or number.
+The scout looks every 15 minutes for an explicit recommendation corroborated by
+a current listing and model details. It rejects ambiguous names, unsupported
+profiles, redirects and unexpected responses. Google appears in the discovery
+report only. Nothing in this repository grants review authority or establishes
+that an account can use a model.
 
-A new recommendation must appear in two observations at least six days apart
-(normally consecutive weekly runs) before promotion. Ambiguous/missing/changed
-documentation holds the entire catalog. Repeated manual runs cannot bypass the
-observation period. The previous primary stays in the fallback ladder.
+The previous catalog stays available if any source check fails. A complete scan
+must find a matching recommendation on separate observations at least six days
+apart, as before. It must also have a reviewed entry in comparisons.json for
+that observation. Missing evidence leaves the candidate pending. An invalid
+comparison holds publication. The previous primary becomes the first fallback.
 
-**Documentation checks are not live API compatibility tests.** No test inference
-is charged to the owner or users. User-key/account access is handled only during
-normal app requests, with same-provider fallback. No public scraper can guarantee
-zero maintenance if the source format or provider API changes.
+For each provider key (openAI, grok or claude), bind the comparison to provider,
+baseline, candidate, firstSeenEpoch and digest (the evidenceSHA256 value from
+status.json). Include verified true values for text, image, streaming and
+recovery. Supply unsigned integer baselineQuality and candidateQuality scores
+on the same scale and test set, baselineMs and candidateMs for the same latency
+measure, and baselineCost and candidateCost in the same units for the same
+workload. Scores and latencies must be positive. Only equal or better quality
+with no increase in time or cost qualifies. Submit aggregate results by reviewed
+pull request. Keep prompts, raw output, private code and credentials out.
 
-## Visible health and alerts
+## Operations
 
-`status.json` records every check, public source links and hashes, pending models,
-retained models and errors. Weekly status commits also keep this public repository
-active when model IDs do not change. The schedule does not depend on app usage.
-GitHub scheduling may be delayed; it is not an exact-time SLA.
+Run cargo test --locked and node --test test_cloud_catalog_alert.cjs.
+The retired Python scanner remains for reference tests only.
 
-Failures open **one issue assigned to the repository owner**, with the held model,
-reason and run link. Repeat failures update that issue; a healthy check closes it
-with a recovery note. Assignment appears through the owner's GitHub notification
-settings. Workflow failures remain visibly red. GitHub outages or a disabled
-workflow cannot notify through that same unavailable workflow; the public last
-successful check is the independent visible freshness timestamp, not a watchdog.
+    cargo run --locked -- --live cloud_model_policy.json comparisons.json status.json
 
-The workflow uses GitHub's built-in repository token only. No custom secret,
-personal access token, paid model key, or CATALOG_ENABLED variable is required.
-To test notification delivery, run it manually with `test_alert=true`, then run
-normally to exercise recovery. The test retains the catalog unchanged.
+This prints the proposed policy and health report. Replace --live with a saved
+documentation folder to replay offline. Filenames are the host and path with
+slashes replaced by underscores. Only the trusted main workflow uses --publish.
+The workflow commits changes together and leaves a daily heartbeat when the
+report is unchanged. The run log records every observation. A failed build or
+fetch cannot establish freshness.
 
-## Local checks
-
-`python3 -m unittest -v test_cloud_model_catalog`
-
-`node --test test_cloud_catalog_alert.cjs`
-
-`python3 cloud_model_catalog.py --catalog cloud_model_policy.json --refresh --output candidate.json --status status.json`
-
-Only public documentation GETs are allowed by the fetcher, including redirects.
-Restore a prior catalog commit for rollback. App clients cache the catalog for a
-week and retain their previous/shipped selection if fetching fails. An inactive
-phone catches up when opened; it cannot receive data while offline or powered off.
+A degraded check retains existing model IDs and reports the cause on one
+GitHub issue. Identical alerts are quiet. A healthy run records recovery.
+Manual test_alert exercises the notification without publishing. Restore the
+prior catalog and remove the matching comparison to roll a selection back.
