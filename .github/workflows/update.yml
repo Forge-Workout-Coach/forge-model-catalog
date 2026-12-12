@@ -26,7 +26,6 @@ jobs:
       - name: Offline contracts
         run: |
           cargo test --locked
-          python3 -m unittest -v test_cloud_model_catalog
           node --test test_cloud_catalog_alert.cjs
   refresh:
     if: always() && github.event.repository.private == false && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

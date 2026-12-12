@@ -1,4 +1,6 @@
 #![forbid(unsafe_code)]
+#[cfg(test)]
+mod contracts;
 mod decision;
 mod docs;
 mod publication;

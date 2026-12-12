@@ -32,7 +32,7 @@ pull request. Keep prompts, raw output, private code and credentials out.
 ## Operations
 
 Run cargo test --locked and node --test test_cloud_catalog_alert.cjs.
-The retired Python scanner remains for reference tests only.
+The Rust tests cover all 13 contracts from the previous updater using offline fixtures.
 
     cargo run --locked -- --live cloud_model_policy.json comparisons.json status.json
 
