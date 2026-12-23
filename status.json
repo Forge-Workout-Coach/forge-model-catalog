@@ -1,27 +1,108 @@
 {
-  "checkedAt": "2026-12-21T15:50:41.253680+00:00",
-  "validation": "official_documentation_only",
+  "checkedAt": "2026-12-23T03:28:58Z",
+  "health": "ok",
+  "lastSuccessfulCheckAt": "2026-12-23T03:28:58Z",
   "liveAPITested": false,
-  "health": "degraded",
   "providers": {
-    "openAI": {
-      "state": "held",
-      "reason": "unsupported_or_unproven_request_profile",
-      "retained": "gpt-6-astra",
-      "source": "https://developers.openai.com/api/docs/models.md"
-    },
     "claude": {
-      "state": "held",
-      "reason": "ambiguous_or_changed_document",
+      "detail": "https://platform.claude.com/docs/en/models/opus-5-6/overview.md",
+      "evidenceSHA256": "13f208194e5744f2a267eaac833b418916ddc6c2166a986a41d8b7a3a78134eb",
+      "firstSeenEpoch": 1797996538,
+      "listed": [
+        "claude-fable-5-2",
+        "claude-haiku-5-5",
+        "claude-opus-5-6",
+        "claude-sonnet-5-6"
+      ],
+      "recommended": "claude-opus-5-6",
       "retained": "claude-opus-5",
-      "source": "https://platform.claude.com/docs/en/models/overview.md"
+      "source": "https://platform.claude.com/docs/en/models/overview.md",
+      "state": "awaiting-comparison"
+    },
+    "google": {
+      "detail": "https://aistudio.google.com/docs/models.md",
+      "evidenceSHA256": "f0bbb9236758e6ca5979d151608a2974355dbd352f6b82ce495df0f276ef27ed",
+      "listed": [
+        "gemini-3.5-flash-lite",
+        "gemini-4-carbon",
+        "gemini-4-neon",
+        "gemini-helium"
+      ],
+      "recommended": "gemini-helium",
+      "source": "https://aistudio.google.com/docs/latest-model.md",
+      "state": "discovery-only"
     },
     "grok": {
-      "state": "held",
-      "reason": "untrusted_redirect",
+      "detail": "https://docs.grok.com/developers/models/grok-4.7.md",
+      "evidenceSHA256": "a4f859b6e598109d21ba625d84fa64aafe109357234849d23d4feacde5c2128c",
+      "firstSeenEpoch": 1797996538,
+      "listed": [
+        "grok-4.20-0309-non-reasoning",
+        "grok-4.20-0309-reasoning",
+        "grok-4.20-multi-agent-0309",
+        "grok-4.3",
+        "grok-4.5",
+        "grok-4.6",
+        "grok-4.7",
+        "grok-imagine-image",
+        "grok-imagine-image-2.0",
+        "grok-imagine-video",
+        "grok-imagine-video-1.5",
+        "grok-imagine-video-1.5-lite"
+      ],
+      "recommended": "grok-4.7",
       "retained": "grok-4.6",
-      "source": "https://docs.x.ai/developers/models.md"
+      "source": "https://docs.grok.com/developers/models.md",
+      "state": "awaiting-comparison"
+    },
+    "openAI": {
+      "detail": "https://developers.openai.com/api/docs/models/gpt-6.3-astra.md",
+      "evidenceSHA256": "4c2d52bd3c1a9fb8ec6a89d9acd5c01ebeaed746ebcb25627b565590e69409a1",
+      "firstSeenEpoch": 1797996538,
+      "listed": [
+        "gpt-5.2",
+        "gpt-5.2-pro",
+        "gpt-5.4",
+        "gpt-5.4-mini",
+        "gpt-5.4-pro",
+        "gpt-5.5",
+        "gpt-5.5-pro",
+        "gpt-5.6-cyber",
+        "gpt-5.6-luna",
+        "gpt-5.6-sol",
+        "gpt-5.6-terra",
+        "gpt-6-astra",
+        "gpt-6-cyber",
+        "gpt-6-luna",
+        "gpt-6-sol",
+        "gpt-6.1-sol",
+        "gpt-6.1-terra",
+        "gpt-6.2-astra",
+        "gpt-6.2-cyber",
+        "gpt-6.2-sol",
+        "gpt-6.3-astra",
+        "gpt-audio-1.5",
+        "gpt-image-2.5-flare",
+        "gpt-image-2.5-sunburst",
+        "gpt-image-2.6-flare",
+        "gpt-image-2.6-sunburst",
+        "gpt-live-1.1",
+        "gpt-live-1.2",
+        "gpt-live-transcribe",
+        "gpt-oss-120b",
+        "gpt-oss-20b",
+        "gpt-realtime-1.5",
+        "gpt-realtime-2.1",
+        "gpt-realtime-2.1-mini",
+        "gpt-realtime-translate",
+        "gpt-realtime-whisper",
+        "gpt-transcribe"
+      ],
+      "recommended": "gpt-6.3-astra",
+      "retained": "gpt-6-astra",
+      "source": "https://developers.openai.com/api/docs/models.md",
+      "state": "awaiting-comparison"
     }
   },
-  "lastSuccessfulCheckAt": "2026-09-21T13:02:06.912556+00:00"
+  "validation": "official_documentation_and_offline_evidence"
 }
