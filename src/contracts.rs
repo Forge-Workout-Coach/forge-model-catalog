@@ -243,3 +243,60 @@ fn bad_schema_and_cross_provider_models_rejected() {
         assert!(!decision::valid(&bad));
     }
 }
+
+#[test]
+fn google_outage_is_visible_but_does_not_veto_proven_active_models() {
+    let s = Sources::new();
+    s.openai("gpt-7-astra");
+    let first = s.first();
+    s.put("google", None, "unavailable");
+    let (next, report) = s.evaluate(&first, &comparison(&first), START + 7 * DAY);
+    assert_eq!(
+        report["providers"]["google"]["state"],
+        "discovery-unavailable"
+    );
+    assert_eq!(report["providers"]["google"]["reason"], "missing-field");
+    assert_eq!(report["health"], "ok");
+    assert_eq!(next["openAI"]["primary"], "gpt-7-astra");
+    assert!(next.get("google").is_none());
+}
+
+#[test]
+fn google_matches_modalities_only_within_the_selected_model() {
+    let s = Sources::new();
+    s.put(
+        "google",
+        None,
+        "Start with `gemini-helium` for tasks\n*   *Model ID* `gemini-helium`",
+    );
+    let detail="*   *Model code* `gemini-helium`\n*   *Context* **1M**\n*   *Modalities* **Text, Image, Video**\n\n*   *Model code* `gemini-other`\n*   *Modalities* **Text, Image, Audio**";
+    s.put("google", Some("gemini-helium"), detail);
+    assert_eq!(s.first()["providers"]["google"]["state"], "discovery-only");
+    for bad in [
+        detail.replace("Text, Image, Video", "Text"),
+        format!("{detail}\n{detail}"),
+        detail.replace("helium", "helium-extra"),
+    ] {
+        s.put("google", Some("gemini-helium"), &bad);
+        assert_eq!(
+            s.first()["providers"]["google"]["state"],
+            "discovery-unavailable"
+        );
+    }
+}
+
+#[test]
+fn opus_56_needs_reviewed_adapter_before_promotion() {
+    let s = Sources::new();
+    s.put("claude",None,"If you're unsure which model to use, start with [Claude](https://platform.claude.com/docs/en/models/opus-5-6/overview)\n| Claude API ID | `claude-opus-5-6` |");
+    s.put("claude",Some("claude-opus-5-6"),"| Claude API | `claude-opus-5-6` |\n| Input → output | Text and images → text |\n| [Thinking](https://platform.claude.com/docs/en/build-with-claude/thinking) | Adaptive (always on) |");
+    let first = s.first();
+    assert_eq!(first["providers"]["claude"]["state"], "awaiting-comparison");
+    let mut proof = json!({"claude":{"provider":"claude","candidate":"claude-opus-5-6","baseline":"claude-opus-5","digest":first["providers"]["claude"]["evidenceSHA256"],"firstSeenEpoch":START,"text":true,"image":true,"streaming":true,"recovery":true,"baselineQuality":1,"candidateQuality":2,"baselineMs":100,"candidateMs":95,"baselineCost":8,"candidateCost":7}});
+    assert_eq!(s.evaluate(&first, &proof, START + 7 * DAY).0, base());
+    proof["claude"]["adaptiveThinkingClientVerified"] = json!(true);
+    assert_eq!(
+        s.evaluate(&first, &proof, START + 7 * DAY).0["claude"]["primary"],
+        "claude-opus-5-6"
+    );
+}

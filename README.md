@@ -13,7 +13,7 @@ profiles, redirects and unexpected responses. Google appears in the discovery
 report only. Nothing in this repository grants review authority or establishes
 that an account can use a model.
 
-The previous catalog stays available if any source check fails. A complete scan
+A failure for any active provider retains the previous catalog. Google discovery failures appear in status.json and the workflow warnings without blocking active providers. A complete scan
 must find a matching recommendation on separate observations at least six days
 apart, as before. It must also have a reviewed entry in comparisons.json for
 that observation. Missing evidence leaves the candidate pending. An invalid
@@ -22,7 +22,7 @@ comparison holds publication. The previous primary becomes the first fallback.
 For each provider key (openAI, grok or claude), bind the comparison to provider,
 baseline, candidate, firstSeenEpoch and digest (the evidenceSHA256 value from
 status.json). Include verified true values for text, image, streaming and
-recovery. Supply unsigned integer baselineQuality and candidateQuality scores
+recovery. For claude-opus-5-6, also require adaptiveThinkingClientVerified set to true after verifying deployed clients support always-on thinking and text block extraction. Supply unsigned integer baselineQuality and candidateQuality scores
 on the same scale and test set, baselineMs and candidateMs for the same latency
 measure, and baselineCost and candidateCost in the same units for the same
 workload. Scores and latencies must be positive. Only equal or better quality

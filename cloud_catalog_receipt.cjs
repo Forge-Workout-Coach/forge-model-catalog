@@ -10,11 +10,17 @@ function receipt({ previous = {}, fresh, catalog, outcome, synthetic = false, no
   const active = ['promoted', 'observing', 'unchanged', 'awaiting-comparison'];
   const states = providers.map(p => fresh?.providers?.[p]?.state);
   const healthy = fresh?.health === 'ok';
+  const advisory = fresh?.providers?.google;
+  const googleComplete = advisory?.state === 'discovery-only' ||
+    (advisory?.state === 'discovery-unavailable' &&
+      typeof advisory.reason === 'string' && advisory.reason.trim().length > 0);
+  const activeStates = states.filter((_, i) => providers[i] !== 'google');
   const complete = fresh && typeof fresh.checkedAt === 'string' && Number.isFinite(Date.parse(fresh.checkedAt)) &&
     fresh.validation === validation && fresh.liveAPITested === false &&
-    states.every((state, i) => (providers[i] === 'google' ? state === 'discovery-only' : active.includes(state)) ||
-      (!healthy && (state === 'held' || (providers[i] !== 'google' && state === 'publication-held')))) &&
-    (healthy ? fresh.lastSuccessfulCheckAt === fresh.checkedAt : states.includes('held') && !states.includes('promoted'));
+    googleComplete && activeStates.every(state => active.includes(state) ||
+      (!healthy && ['held', 'publication-held'].includes(state))) &&
+    (healthy ? fresh.lastSuccessfulCheckAt === fresh.checkedAt :
+      activeStates.includes('held') && !activeStates.includes('promoted'));
   if (!synthetic && complete && outcome === 'success' &&
       ['ok','degraded'].includes(fresh.health)) return fresh;
   return {
