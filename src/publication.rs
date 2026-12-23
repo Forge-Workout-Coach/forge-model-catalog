@@ -26,10 +26,11 @@ pub fn reconcile(
         }
         let continuous = prev["recommended"] == row["recommended"]
             && prev["retained"] == old[key]["primary"]
-            && matches!(
+            && (matches!(
                 prev["state"].as_str(),
                 Some("awaiting-comparison" | "observing" | "publication-held")
-            );
+            ) || (prev["state"] == "held"
+                && prev["reason"] == "comparison-from-another-observation"));
         let first = prev["firstSeenEpoch"]
             .as_u64()
             .filter(|&t| continuous && t <= now)
@@ -125,6 +126,32 @@ mod tests {
                     &old
                 }
             );
+        }
+    }
+    #[test]
+    fn stale_comparison_restarts_once_then_accepts_new_evidence() {
+        let old = json!({"grok":{"primary":"old"}});
+        let mut last = json!({"providers":{"grok":{"state":"held","reason":"timeout","retained":"old","recommended":"new","firstSeenEpoch":1}}});
+        for (now, proof, state) in [
+            (100, 1, "held"),
+            (200, 1, "held"),
+            (300, 100, "observing"),
+            (100 + STABILITY, 100, "promoted"),
+        ] {
+            let mut report = json!({"health":"ok","providers":{"grok":{"state":"candidate","recommended":"new"}}});
+            let mut next = json!({"grok":{"primary":"new"}});
+            reconcile(
+                &old,
+                &mut next,
+                &mut report,
+                &last,
+                &json!({"grok":{"firstSeenEpoch":proof}}),
+                now,
+            );
+            assert_eq!(report["providers"]["grok"]["firstSeenEpoch"], 100);
+            assert_eq!(report["providers"]["grok"]["state"], state);
+            assert_eq!(next == old, state != "promoted");
+            last = report;
         }
     }
     #[test]

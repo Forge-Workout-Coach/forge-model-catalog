@@ -31,7 +31,7 @@ pull request. Keep prompts, raw output, private code and credentials out.
 
 ## Operations
 
-Run cargo test --locked and node --test test_cloud_catalog_alert.cjs.
+Run cargo test --locked and node --test test_cloud_catalog_*.cjs.
 The Rust tests cover all 13 contracts from the previous updater using offline fixtures.
 
     cargo run --locked -- --live cloud_model_policy.json comparisons.json status.json
@@ -44,6 +44,12 @@ report is unchanged. The run log records every observation. A failed build or
 fetch cannot establish freshness.
 
 A degraded check retains existing model IDs and reports the cause on one
-GitHub issue. Identical alerts are quiet. A healthy run records recovery.
+GitHub issue. The first failure and changes in cause notify the assignees.
+Set the Actions variable CATALOG_MAINTAINER to a GitHub login for an organization.
+The Forge repository defaults to TayosHub. A newly configured maintainer receives
+the active alert even if its cause is unchanged. Other repeats stay quiet.
+Recovery requires a consistent fresh scan and successful publication.
+A source outage restarts observation. Bind replacement comparison evidence to
+the new firstSeenEpoch in status.json. A stale comparison holds publication.
 Manual test_alert exercises the notification without publishing. Restore the
 prior catalog and remove the matching comparison to roll a selection back.

@@ -34,8 +34,18 @@ fn candidate(provider: &str, overview: &str) -> Result<String> {
     }
     Ok(id)
 }
+#[cfg(test)]
 fn profile(provider: &str, id: &str, overview: &str, detail: &str) -> Result<()> {
-    let (found, requirements): (&str, &[&str]) = match provider {
+    check_profile(provider, id, overview, detail, &mut Vec::new())
+}
+fn check_profile(
+    provider: &str,
+    id: &str,
+    overview: &str,
+    detail: &str,
+    missing: &mut Vec<&'static str>,
+) -> Result<()> {
+    let (found, requirements): (&str, &[(&str, &str)]) = match provider {
         "google" => {
             let marker = format!("*Model code* **{id}**");
             let mut hits = detail
@@ -53,10 +63,19 @@ fn profile(provider: &str, id: &str, overview: &str, detail: &str) -> Result<()>
         "openAI" => (
             one(r"(?m)^Model ID: *\x60([a-z0-9.-]+)\x60 *$", detail)?,
             &[
-                r"(?m)^- Input modalities: text, image(?:, audio)? *$",
-                r"(?m)^\| Chat Completions \| \x60v1/chat/completions\x60 \| Supported \| *$",
-                r"(?m)^- streaming *$",
-                r"(?m)^(?:For a fixed \[reasoning effort\]\(/api/docs/guides/reasoning#reasoning-effort\), choose |reasoning\.effort supports )\x60low\x60",
+                (
+                    "text_and_image_input",
+                    r"(?m)^- Input modalities: text, image(?:, audio)? *$",
+                ),
+                (
+                    "chat_completions",
+                    r"(?m)^\| Chat Completions \| \x60v1/chat/completions\x60 \| Supported \| *$",
+                ),
+                ("streaming", r"(?m)^- streaming *$"),
+                (
+                    "low_reasoning_effort",
+                    r"(?m)^(?:For a fixed \[reasoning effort\]\(/api/docs/guides/reasoning#reasoning-effort\), choose |reasoning\.effort supports )\x60low\x60",
+                ),
             ],
         ),
         "grok" => (
@@ -65,8 +84,14 @@ fn profile(provider: &str, id: &str, overview: &str, detail: &str) -> Result<()>
                 detail,
             )?,
             &[
-                r"(?m)^- \*\*Modalities:\*\* text, image → text *$",
-                r"(?m)^- \*\*Reasoning efforts \(supported\):\*\* \x60low\x60",
+                (
+                    "text_and_image_input",
+                    r"(?m)^- \*\*Modalities:\*\* text, image → text *$",
+                ),
+                (
+                    "low_reasoning_effort",
+                    r"(?m)^- \*\*Reasoning efforts \(supported\):\*\* \x60low\x60",
+                ),
             ],
         ),
         "claude" => {
@@ -77,13 +102,20 @@ fn profile(provider: &str, id: &str, overview: &str, detail: &str) -> Result<()>
             if detail.contains("Adaptive (always on)")
                 || detail.contains("Adaptive thinking is always on")
             {
+                missing.push("thinking_disabled_at_low_effort");
                 return Err("app-disables-required-thinking");
             }
             (
                 actual,
                 &[
-                    r"(?m)^\| Input → output \| Text and images → text \| *$",
-                    r"(?i)(?:thinking can be disabled only at effort|Disabling thinking requires effort) \x60high\x60 or below",
+                    (
+                        "text_and_image_input",
+                        r"(?m)^\| Input → output \| Text and images → text \| *$",
+                    ),
+                    (
+                        "thinking_disabled_at_low_effort",
+                        r"(?i)(?:thinking can be disabled only at effort|Disabling thinking requires effort) \x60high\x60 or below",
+                    ),
                 ],
             )
         }
@@ -92,10 +124,12 @@ fn profile(provider: &str, id: &str, overview: &str, detail: &str) -> Result<()>
     if found != id {
         return Err("id-mismatch");
     }
-    if requirements
-        .iter()
-        .any(|p| !Regex::new(p).unwrap().is_match(detail))
-    {
+    for &(name, pattern) in requirements {
+        if !Regex::new(pattern).unwrap().is_match(detail) {
+            missing.push(name);
+        }
+    }
+    if !missing.is_empty() {
         return Err("request-profile-unproven");
     }
     Ok(())
@@ -198,6 +232,7 @@ pub struct Report {
     pub listed: Vec<String>,
     pub recommended: String,
     pub digest: String,
+    pub missing: Vec<&'static str>,
     pub hold: Option<&'static str>,
 }
 
@@ -253,8 +288,10 @@ pub fn check(dir: &Path, p: &str) -> Result<Report> {
     }
     let detail = read_doc(dir, p, Some(&id))?;
     let hash = digest(&overview, &detail)?;
-    let hold = profile(p, &id, &overview, &detail).err();
+    let mut missing = Vec::new();
+    let hold = check_profile(p, &id, &overview, &detail, &mut missing).err();
     Ok(Report {
+        missing,
         listed,
         recommended: id,
         digest: hash,
@@ -371,4 +408,28 @@ mod google_tests {
             assert!(candidate("google", &input).is_err());
         }
     }
+}
+
+#[test]
+fn held_profile_names_all_missing_requirements() {
+    let mut missing = vec![];
+    assert!(check_profile(
+        "grok",
+        "grok-4.7",
+        "",
+        "- **Model name:** `grok-4.7`",
+        &mut missing
+    )
+    .is_err());
+    assert_eq!(missing, ["text_and_image_input", "low_reasoning_effort"]);
+    missing.clear();
+    assert!(check_profile(
+        "claude",
+        "claude-7",
+        "`claude-7`",
+        "| Claude API | `claude-7` |\nAdaptive thinking is always on",
+        &mut missing
+    )
+    .is_err());
+    assert_eq!(missing, ["thinking_disabled_at_low_effort"]);
 }

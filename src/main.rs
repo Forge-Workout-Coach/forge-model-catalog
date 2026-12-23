@@ -68,6 +68,9 @@ fn scan(
                 "https://{}",
                 docs::path(p, Some(&obs.recommended))?
             ));
+            if !obs.missing.is_empty() {
+                row["missingRequirements"] = json!(obs.missing);
+            }
             if let Some(reason) = obs.hold {
                 return Err(reason);
             }

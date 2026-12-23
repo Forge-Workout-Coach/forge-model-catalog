@@ -26,7 +26,7 @@ jobs:
       - name: Offline contracts
         run: |
           cargo test --locked
-          node --test test_cloud_catalog_alert.cjs
+          node --test test_cloud_catalog_*.cjs
   refresh:
     if: always() && github.event.repository.private == false && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: verify
@@ -37,16 +37,28 @@ jobs:
       issues: write
     steps:
       - uses: actions/checkout@v4
+      - name: Isolate current run from published history
+        id: scratch
+        run: echo "dir=$(mktemp -d)" >> "$GITHUB_OUTPUT"
       - name: Inspect public documentation and evaluate reviewed evidence
         id: docs
         if: needs.verify.result == 'success' && !inputs.test_alert
+        env:
+          DIR: ${{ steps.scratch.outputs.dir }}
         run: |
-          cargo run --locked -- --publish --live cloud_model_policy.json comparisons.json status.json > "$RUNNER_TEMP/scan.json"
-          jq -r '.report.providers|to_entries[]|[.key,.value.state,.value.reason // "-"]|@tsv' "$RUNNER_TEMP/scan.json"
-          echo "health=$(jq -er '.report.health' "$RUNNER_TEMP/scan.json")" >> "$GITHUB_OUTPUT"
+          cp cloud_model_policy.json status.json "$DIR/"
+          cargo run --locked -- --publish --live "$DIR/cloud_model_policy.json" comparisons.json "$DIR/status.json" > "$DIR/scan.json"
+      - name: Validate the current receipt before publication
+        id: receipt
+        if: always() && steps.scratch.outcome == 'success'
+        env:
+          DIR: ${{ steps.scratch.outputs.dir }}
+          CHECK_OUTCOME: ${{ steps.docs.outcome }}
+          TEST_ALERT: ${{ inputs.test_alert || 'false' }}
+        run: node cloud_catalog_receipt.cjs "$DIR" >> "$GITHUB_OUTPUT"
       - name: Publish changed evidence or daily heartbeat
         id: publish
-        if: steps.docs.outcome == 'success'
+        if: always() && steps.receipt.outcome == 'success' && !inputs.test_alert && needs.verify.result == 'success'
         run: |
           git config user.name 'Forge Model Catalog'
           git config user.email 'forge-model-catalog@users.noreply.github.com'
@@ -57,6 +69,8 @@ jobs:
       - name: Notify owner or close recovered alert
         if: always()
         env:
+          CATALOG_RECEIPT: ${{ steps.scratch.outputs.dir }}/alert.json
+          CATALOG_MAINTAINER: ${{ vars.CATALOG_MAINTAINER }}
           CHECK_OUTCOME: ${{ steps.docs.outcome == 'success' && steps.publish.outcome == 'success' && 'success' || 'failure' }}
           TEST_ALERT: ${{ inputs.test_alert || 'false' }}
         uses: actions/github-script@v7
@@ -64,5 +78,5 @@ jobs:
           script: |
             await require('./cloud_catalog_alert.cjs').run({ github, context, core });
       - name: Keep failed checks visibly failed
-        if: always() && (steps.docs.outputs.health != 'ok' || steps.publish.outcome != 'success')
+        if: always() && (steps.receipt.outputs.health != 'ok' || steps.publish.outcome != 'success')
         run: exit 1
