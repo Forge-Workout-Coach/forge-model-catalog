@@ -47,14 +47,28 @@ fn check_profile(
 ) -> Result<()> {
     let (found, requirements): (&str, &[(&str, &str)]) = match provider {
         "google" => {
-            let marker = format!("*Model code* **{id}**");
-            let mut hits = detail
-                .split("{% /section %}")
-                .filter(|part| part.contains(&marker));
-            let block = hits.next().ok_or("id-mismatch")?;
+            // AI Studio uses both bold and code markup. A modality in the next
+            // model's card must never qualify the selected model.
+            let marker = Regex::new(r"(?m)^[ \t]*(?:\*[ \t]+)?\*Model code\* ").unwrap();
+            let mut hits = marker.split(detail).skip(1).filter(|card| {
+                let line = card.lines().next().unwrap_or("").trim();
+                line == format!("**{id}**") || line == format!("\x60{id}\x60")
+            });
+            let card = hits.next().ok_or("id-mismatch")?;
+            let mut modes = card
+                .lines()
+                .skip(1)
+                .take_while(|line| !line.trim().is_empty() && !line.contains("{% /section %}"))
+                .filter_map(|line| {
+                    line.trim()
+                        .trim_start_matches("*   ")
+                        .strip_prefix("*Modalities* **")
+                });
             if hits.next().is_some()
-                || block.matches("*Model code*").count() != 1
-                || !block.contains("*Modalities* **Text, Image,")
+                || !modes
+                    .next()
+                    .is_some_and(|m| m.starts_with("Text, Image,") && m.ends_with("**"))
+                || modes.next().is_some()
             {
                 return Err("request-profile-unproven");
             }
@@ -98,6 +112,21 @@ fn check_profile(
             let actual = one(r"(?m)^\| Claude API \| \x60([a-z0-9-]+)\x60 \| *$", detail)?;
             if actual != id || !overview.contains(&format!("\x60{id}\x60")) {
                 return Err("id-mismatch");
+            }
+            if id == "claude-opus-5-6" {
+                let thinking = one(
+                    r"(?m)^\| \[Thinking\]\(https://platform\.claude\.com/docs/en/build-with-claude/thinking\) \| ([^|\n]+) \| *$",
+                    detail,
+                )?;
+                if thinking != "Adaptive (always on)"
+                    || !detail
+                        .lines()
+                        .any(|l| l.trim() == "| Input → output | Text and images → text |")
+                {
+                    missing.push("adaptive_text_and_image");
+                    return Err("request-profile-unproven");
+                }
+                return Ok(());
             }
             if detail.contains("Adaptive (always on)")
                 || detail.contains("Adaptive thinking is always on")
@@ -238,7 +267,9 @@ pub struct Report {
 
 fn listed(provider: &str, source: &str) -> Vec<String> {
     let pattern = match provider {
-        "google" => r"\*Model ID\* \*\*\x60(gemini-[a-z0-9.-]+)\x60",
+        "google" => {
+            r"(?m)^[ \t]*(?:\*[ \t]+)?\*Model ID\* (?:\*\*)?\x60(gemini-[a-z0-9.-]+)\x60(?:\*\*)?[ \t]*$"
+        }
         "openAI" => r"(?m)^- \[[^\]\n]+\]\(/api/docs/models/(gpt-[a-z0-9.-]+)\.md\)",
         "claude" => r"\x60(claude-[a-z0-9-]+)\x60",
         "grok" => r"(?m)^\| (grok-[a-z0-9.-]+) ",

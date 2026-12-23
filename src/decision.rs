@@ -87,6 +87,9 @@ pub fn decide(
     {
         return Err("stale-comparison");
     }
+    if p == "claude" && id == "claude-opus-5-6" && proof["adaptiveThinkingClientVerified"] != true {
+        return Err("adaptive-client-unverified");
+    }
     for field in ["streaming", "text", "image", "recovery"] {
         if proof[field] != true {
             return Err("compatibility-unproven");

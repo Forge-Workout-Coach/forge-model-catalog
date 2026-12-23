@@ -77,10 +77,15 @@ fn scan(
             decide(p, &mut row, &mut policy, proofs)
         });
         if let Err(reason) = outcome {
-            row["state"] = json!("held");
             row["reason"] = json!(reason);
-            row["retained"] = original[p]["primary"].clone();
-            report["health"] = json!("degraded");
+            if p == "google" {
+                row["state"] = json!("discovery-unavailable");
+                eprintln!("::warning::Google discovery unavailable ({reason})");
+            } else {
+                row["state"] = json!("held");
+                row["retained"] = original[p]["primary"].clone();
+                report["health"] = json!("degraded");
+            }
         }
         eprintln!(
             "{} step=discovery head={} provider={p} elapsed_ms={} result={} cause={}",

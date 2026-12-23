@@ -92,3 +92,16 @@ test('staged outputs must agree with the scan, including a quiet same-day refres
     assert.deepEqual(read(dir,'cloud_model_policy.json'),catalog);
   } finally { fs.rmSync(dir,{recursive:true}); }
 });
+
+test('a Google advisory is explicit and cannot override an active hold', () => {
+  const providers = {google:{state:'discovery-unavailable',reason:'missing-field'},
+    openAI:{state:'promoted'},claude:{state:'unchanged'},grok:{state:'unchanged'}};
+  const fresh = {...previous, health:'ok',checkedAt:now,lastSuccessfulCheckAt:now,providers};
+  const check = () => receipt({previous,fresh,catalog,outcome:'success',now});
+  assert.equal(check(),fresh);
+  providers.claude.state='held';
+  assert.equal(check().health,'degraded');
+  providers.claude.state='unchanged';
+  delete providers.google.reason;
+  assert.equal(check().health,'degraded');
+});
