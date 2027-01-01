@@ -1,7 +1,7 @@
 {
-  "checkedAt": "2026-12-31T03:37:30Z",
+  "checkedAt": "2027-01-01T00:16:38Z",
   "health": "ok",
-  "lastSuccessfulCheckAt": "2026-12-31T03:37:30Z",
+  "lastSuccessfulCheckAt": "2027-01-01T00:16:38Z",
   "liveAPITested": false,
   "providers": {
     "claude": {
@@ -34,7 +34,7 @@
     },
     "grok": {
       "detail": "https://docs.grok.com/developers/models/grok-4.7.md",
-      "evidenceSHA256": "a4f859b6e598109d21ba625d84fa64aafe109357234849d23d4feacde5c2128c",
+      "evidenceSHA256": "6b4685e81da999b359a5488f444faa267add162fd5133ce636f5c8317ddd4b4a",
       "firstSeenEpoch": 1797996538,
       "listed": [
         "grok-4.20-0309-non-reasoning",
@@ -44,6 +44,7 @@
         "grok-4.5",
         "grok-4.6",
         "grok-4.7",
+        "grok-5-beta",
         "grok-imagine-image",
         "grok-imagine-image-2.0",
         "grok-imagine-video",
